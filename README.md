@@ -1,5 +1,7 @@
 # Black-Scholes Options Pricer with Greeks, Implied Volatility, and Real-Market Smile
 
+**Live demo: [bsm-pricer.vercel.app](https://bsm-pricer.vercel.app/)**: price an option, move the Greeks, and race Newton-Raphson against bisection for implied volatility.
+
 A clean, tested implementation of the Black-Scholes-Merton model for European options. Built from the ground up over four days as the foundation for a broader quantitative finance portfolio. Every component is verified with mathematical identity tests, numerical finite-difference tests, and round-trip consistency tests — 79 tests in total.
 
 The capstone deliverable: pulling the SPY option chain from live market data, running the IV solver across strikes, and reproducing the equity volatility skew.
@@ -264,4 +266,4 @@ Part of a broader quantitative finance project portfolio. Next: Monte Carlo opti
 
 ## Interactive explainer
 
-`site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.
+Live at **[bsm-pricer.vercel.app](https://bsm-pricer.vercel.app/)**. `site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.
