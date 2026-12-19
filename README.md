@@ -261,3 +261,7 @@ These are addressed by subsequent projects in the broader portfolio (Monte Carlo
 ---
 
 Part of a broader quantitative finance project portfolio. Next: Monte Carlo options pricer with variance reduction.
+
+## Interactive explainer
+
+`site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.

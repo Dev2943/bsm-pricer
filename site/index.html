@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black-Scholes Options Pricer · Dev Golakiya</title>
+<meta name="description" content="Price an option, see its five Greeks move, and watch Newton-Raphson recover implied volatility in three steps. An interactive explainer for a tested Black-Scholes pricer.">
+<meta name="author" content="Dev Golakiya">
+<meta name="theme-color" content="#09090B">
+<meta property="og:title" content="Black-Scholes Options Pricer, Greeks & Implied Volatility">
+<meta property="og:description" content="Price an option, move its Greeks, and run the implied-volatility solvers live in your browser.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090B'/%3E%3Cpath d='M10 46 L32 46 L54 18' stroke='%23BFE3FF' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Cpath d='M10 44 Q32 40 54 20' stroke='%2358D68D' stroke-width='3' fill='none' opacity='.7'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .greeks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 1000px) { .greeks { grid-template-columns: repeat(2, 1fr); } }
+  .greek { padding: 14px; border-radius: 14px; background: rgba(255,255,255,.025); box-shadow: inset 0 0 0 1px var(--line); text-align: left; color: inherit; border: 0; display: grid; gap: 2px; align-content: start; }
+  .greek[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--ice); background: rgba(191,227,255,.05); }
+  .greek .g-name { font-size: .78rem; color: var(--ink-3); }
+  .greek .g-val { font-size: 1.35rem; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .greek .g-say { font-size: .8rem; color: var(--ink-2); line-height: 1.4; margin-top: 4px; }
+  .parity { font-family: var(--mono); font-size: .84rem; color: var(--ink-2); margin-top: 12px; }
+  .parity b { color: var(--up); font-weight: 500; }
+  .iters td.hit { color: var(--up); }
+  .formula { font-family: var(--mono); font-size: .84rem; color: var(--ice); background: rgba(255,255,255,.03); padding: 10px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); overflow-x: auto; white-space: nowrap; margin-top: 10px; }
+  .err-msg { color: var(--dn); font-size: .88rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#price">Skip to the pricer</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer"><span class="dot" aria-hidden="true"></span>Dev Golakiya</a>
+    <nav aria-label="Sections">
+      <a href="#price">Price an option</a>
+      <a href="#greeks">Greeks</a>
+      <a href="#iv">Implied volatility</a>
+      <a href="#smile">Real-market skew</a>
+      <a href="#tests">How it's tested</a>
+    </nav>
+    <a class="pill" href="https://github.com/Dev2943/bsm-pricer" target="_blank" rel="noopener noreferrer">Code ↗</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <p class="eyebrow">Python · SciPy · Options pricing</p>
+    <h1>Black-Scholes Options Pricer</h1>
+    <p class="lede">An <strong>option</strong> is the right, but not the obligation, to buy or sell a stock at a fixed price by a fixed date. What is that right worth today? Black-Scholes answers with one formula. This project implements it from scratch with its five risk sensitivities (the <strong>Greeks</strong>) and two solvers that run the formula backwards to recover the market's <strong>implied volatility</strong>. Everything below is computed live in your browser by the same formulas, checked against the Python code.</p>
+    <div class="status" id="status" role="status">Loading…</div>
+    <dl class="stats">
+      <div><dt>tests passing</dt><dd>79</dd><span>pricer, Greeks, IV solvers</span></div>
+      <div><dt>Greeks</dt><dd>5</dd><span>each checked by finite differences</span></div>
+      <div><dt>Newton vs bisection</dt><dd>3 vs 53</dd><span>steps to machine precision</span></div>
+      <div><dt>real SPY options</dt><dd>200+</dd><span>inverted to plot the skew</span></div>
+    </dl>
+  </section>
+
+  <section class="block" id="price">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>What is an option worth?</h2>
+        <p>Set the stock price, the strike, the time left and the volatility. The <strong>blue curve</strong> is the option's value today across stock prices; the <strong>dashed line</strong> is what it pays at expiry. The gap between them is <strong>time value</strong>: the chance that the stock still moves your way.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <div class="seg" id="type"><button type="button" data-v="call" aria-pressed="true">Call (right to buy)</button><button type="button" data-v="put" aria-pressed="false">Put (right to sell)</button></div>
+          <div class="slider"><div class="lab"><span>Stock price S</span><output for="S"></output></div><input type="range" id="S" min="40" max="200" step="0.5" value="100"></div>
+          <div class="slider"><div class="lab"><span>Strike price K</span><output for="K"></output></div><input type="range" id="K" min="40" max="200" step="0.5" value="100"></div>
+          <div class="slider"><div class="lab"><span>Time to expiry</span><output for="T"></output></div><input type="range" id="T" min="1" max="730" step="1" value="365"></div>
+          <div class="slider"><div class="lab"><span>Volatility σ</span><output for="sig"></output></div><input type="range" id="sig" min="0.05" max="1" step="0.005" value="0.2"></div>
+          <div class="slider"><div class="lab"><span>Risk-free rate r</span><output for="r"></output></div><input type="range" id="r" min="0" max="0.1" step="0.0025" value="0.05"></div>
+          <div class="chips" id="presets">
+            <button type="button" data-p="hull">Textbook (Hull)</button>
+            <button type="button" data-p="otm">Cheap lottery ticket</button>
+            <button type="button" data-p="deep">Deep in the money</button>
+            <button type="button" data-p="expiry">Expires tomorrow</button>
+          </div>
+        </div>
+        <div class="card">
+          <dl class="kpis" id="price-kpis"></dl>
+          <div class="chart mt" id="value-chart"></div>
+          <div id="value-legend"></div>
+          <p class="parity" id="parity"></p>
+          <div class="formula" id="formula"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="greeks">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>The Greeks: how the price reacts</h2>
+        <p>A trader holding options needs to know what happens if the stock moves, time passes, volatility changes or rates move. Each Greek is one of those sensitivities, from the same option you set up above. <strong>Pick one</strong> to see how it changes with the stock price.</p>
+      </div>
+      <div class="greeks" id="greek-cards"></div>
+      <div class="card mt">
+        <h3 id="greek-title"></h3>
+        <div class="chart" id="greek-chart"></div>
+        <div id="greek-legend"></div>
+        <p class="note" id="greek-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="iv">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Implied volatility: running the formula backwards</h2>
+        <p>The market quotes option <strong>prices</strong>, not volatilities. To learn what volatility the market is assuming, you solve the formula for σ. There's no algebraic solution, so the code searches. <strong>Newton-Raphson</strong> uses the slope (vega) to jump straight at the answer; <strong>bisection</strong> halves an interval each step. Enter a quote and race them.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <p>Uses the stock, strike, expiry, rate and option type from the pricer above.</p>
+          <label class="field">Market price of the option ($)<input class="num" id="mkt" type="number" step="0.01" min="0" value="12.34"></label>
+          <div class="row"><button class="primary" type="button" id="solve">Solve for volatility</button><button class="ghost" type="button" id="use-model">Use the model price</button></div>
+          <div id="iv-out"></div>
+          <div class="callout" id="trap-box">
+            <b>The tiny-vega trap.</b> Deep-in-the-money options are almost pure intrinsic value, so their price barely reacts to volatility. A one-cent error in the quote then moves the answer a lot. <button class="ghost" type="button" id="trap" style="margin-top:8px">Show me</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>How fast each solver closes in <span class="muted">pricing error after each step, log scale</span></h3>
+          <div class="chart" id="iv-chart"></div>
+          <div id="iv-legend"></div>
+          <div class="tbl-wrap mt"><table class="tbl iters" id="iv-table"></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="smile">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>On real market data, volatility isn't constant</h2>
+        <p>Black-Scholes assumes one volatility for every strike. If that were true, inverting real prices would give a flat line. The project pulled the SPY option chain, ran the solver on 200+ calls with the same expiry, and got a clear downward <strong>skew</strong>: low-strike options are priced richer, as crash insurance. That gap between model and market is why Heston, SABR and local-volatility models exist.</p>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>SPY implied volatility by strike <span class="tag-real">real data</span></h3><figure class="fig"><img src="img/volatility_smile.png" alt="Implied volatility of SPY call options falling as the strike rises: the equity volatility skew" loading="lazy" width="1484" height="883"></figure><p class="fig-cap">Output of <code>vol_smile.py</code> on the live SPY chain (Yahoo Finance), r = 4.5%.</p></div>
+        <div class="card">
+          <h3>What the data taught</h3>
+          <ul class="dots">
+            <li>The first run returned <b>150%+ volatilities</b> for deep-in-the-money strikes. Not a bug: their vega is so small that a one-cent error in the quote becomes a huge σ (try the trap above).</li>
+            <li>The fix production volatility fitters use: keep the liquid, informative strikes, <b>0.85 ≤ K/S ≤ 1.15</b>.</li>
+            <li>The notch near $665 and the kinks around $700–710 are real microstructure (round-number strikes, hedging flow), not numerical noise.</li>
+            <li>The upturn on the far right is the right wing of a smile: some pricing of a sudden rally.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="tests">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>How it's tested</h2>
+        <p>79 tests in three suites. The strongest kind checks each analytical Greek against a numerical derivative of the price itself, so a wrong formula can't pass by accident.</p>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>Suite</th><th>Tests</th><th style="text-align:left">What it proves</th></tr></thead>
+            <tbody>
+              <tr><td><code>test_pricer.py</code></td><td>12</td><td style="text-align:left;font-family:var(--font);white-space:normal">put-call parity, Hull's textbook values, edge cases</td></tr>
+              <tr><td><code>test_greeks.py</code></td><td>43</td><td style="text-align:left;font-family:var(--font);white-space:normal">identities and finite-difference checks to 1e-5</td></tr>
+              <tr><td><code>test_implied_vol.py</code></td><td>24</td><td style="text-align:left;font-family:var(--font);white-space:normal">price → σ → price round trips, arbitrage bounds, both solvers agree to 1e-6</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <h3>This page</h3>
+          <p>The formulas here are a line-for-line JavaScript port of <code>black_scholes.py</code>, <code>greeks.py</code> and <code>implied_vol.py</code>, with the same stopping rules. On 400 random options they match the Python output to <strong>within 1e-14</strong> for prices and Greeks, and both solvers take the same number of steps.</p>
+          <p class="fig-cap">Newton vs bisection from the repo's <code>plot_convergence.py</code>:</p>
+          <figure class="fig"><img src="img/convergence_plot.png" alt="Newton-Raphson reaches machine precision in about 3 iterations while bisection needs about 53" loading="lazy" width="1484" height="883"></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <span>Built by <a href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer">Dev Golakiya</a>. The calculations run in your browser; nothing is sent anywhere.</span>
+  <a href="https://github.com/Dev2943/bsm-pricer" target="_blank" rel="noopener noreferrer">github.com/Dev2943/bsm-pricer ↗</a>
+</footer>
+<noscript><p class="wrap">This page calculates option prices in your browser and needs JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
